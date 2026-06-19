@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Piloot App</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;600&display=swap');
+:root{
+  --bg:#0d1b2a;--mid:#1b2d45;--accent:#4a9eda;--cloud:#c8dff0;
+  --text:#e8f4fd;--muted:#7a9ab5;--card:#162436;--border:#2a4060;
+  --green:#5ecb8c;--amber:#f0b429;--red:#e85d5d;--purple:#c97fd4;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-weight:300;min-height:100vh;padding:0 0 3rem;}
+
+/* ── Header ── */
+.app-header{background:var(--mid);border-bottom:1px solid var(--border);padding:1rem 1rem 0;text-align:center;}
+.app-logo{font-family:'IBM Plex Mono',monospace;font-size:0.65rem;letter-spacing:0.3em;color:var(--accent);text-transform:uppercase;margin-bottom:0.2rem;}
+.app-title{font-size:1.6rem;font-weight:600;letter-spacing:-0.02em;}
+.app-title span{color:var(--accent);}
+.app-sub{font-size:0.78rem;color:var(--muted);margin:0.2rem 0 0.8rem;}
+
+/* ── Tab bar ── */
+.tab-bar{display:flex;background:var(--mid);border-bottom:1px solid var(--border);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.tab-bar::-webkit-scrollbar{display:none;}
+.tab-btn{flex:1;min-width:0;padding:0.6rem 0.4rem;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.7rem;font-weight:600;color:var(--muted);border:none;background:none;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;transition:all 0.15s;}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+/* ── Panel ── */
+.panel{display:none;padding:1rem;max-width:560px;margin:0 auto;}
+.panel.active{display:block;}
+
+/* ── Location bar ── */
+.loc-bar{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.75rem 1rem;margin-bottom:0.85rem;display:none;}
+.loc-bar.visible{display:block;}
+.loc-name{font-size:0.95rem;font-weight:600;}
+.loc-dm{font-family:'IBM Plex Mono',monospace;font-size:0.7rem;color:var(--accent);margin-top:0.12rem;}
+.loc-dd{font-family:'IBM Plex Mono',monospace;font-size:0.68rem;color:var(--muted);}
+.loc-addr{font-size:0.72rem;color:var(--muted);margin-top:0.15rem;line-height:1.4;}
+.loc-time{font-size:0.68rem;color:var(--muted);margin-top:0.2rem;}
+
+/* ── Buttons ── */
+.btn-primary{display:flex;align-items:center;justify-content:center;gap:0.5rem;background:var(--accent);color:var(--bg);font-family:'IBM Plex Sans',sans-serif;font-size:0.9rem;font-weight:600;border:none;border-radius:8px;padding:0.8rem 1.2rem;cursor:pointer;width:100%;transition:opacity 0.15s,transform 0.1s;margin-bottom:0.5rem;}
+.btn-primary:active{transform:scale(0.97);}
+.btn-primary:hover{opacity:0.88;}
+.btn-primary:disabled{opacity:0.5;cursor:not-allowed;}
+.btn-secondary{background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--accent);font-family:'IBM Plex Sans',sans-serif;font-size:0.88rem;font-weight:600;padding:0.7rem 1rem;cursor:pointer;}
+.btn-export{display:none;width:100%;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--green);font-family:'IBM Plex Sans',sans-serif;font-size:0.88rem;font-weight:600;padding:0.75rem 1rem;cursor:pointer;margin-top:0.75rem;}
+.btn-export.visible{display:block;}
+.btn-copy{float:right;background:none;border:none;color:var(--muted);font-size:0.7rem;cursor:pointer;padding:0.1rem 0.3rem;}
+.btn-copy:hover{color:var(--accent);}
+
+/* ── Input row ── */
+.input-row{display:flex;gap:0.5rem;margin-bottom:0.85rem;}
+.input-row input{flex:1;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'IBM Plex Sans',sans-serif;font-size:0.88rem;padding:0.65rem 0.85rem;outline:none;}
+.input-row input:focus{border-color:var(--accent);}
+
+/* ── Status / error ── */
+.status-bar{text-align:center;color:var(--muted);font-size:0.78rem;min-height:1.2rem;margin-bottom:0.5rem;}
+.spinner{display:inline-block;width:12px;height:12px;border:2px solid var(--muted);border-top-color:var(--accent);border-radius:50%;animation:spin 0.7s linear infinite;vertical-align:middle;margin-right:4px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.err-box{background:#2d1515;border:1px solid var(--red);border-radius:8px;padding:0.8rem 1rem;color:var(--red);font-size:0.8rem;display:none;margin-bottom:0.75rem;line-height:1.5;}
+.err-box.visible{display:block;}
+
+/* ── Data grid ── */
+.d-grid{display:grid;grid-template-columns:1fr 1fr;gap:0.6rem;margin-bottom:0.75rem;}
+.d-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.85rem 1rem;position:relative;}
+.d-card.wide{grid-column:1/-1;}
+.d-icon{font-size:1.3rem;margin-bottom:0.2rem;}
+.d-label{font-size:0.6rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:0.22rem;}
+.d-val{font-size:1.4rem;font-weight:600;font-family:'IBM Plex Mono',monospace;line-height:1.1;}
+.d-unit{font-size:0.75rem;font-weight:400;color:var(--muted);margin-left:0.1rem;}
+.d-sub{font-size:0.7rem;color:var(--muted);margin-top:0.18rem;}
+.c-temp{color:#f0a060;} .c-wind{color:var(--accent);} .c-gust{color:#6ab0e8;}
+.c-vis{color:var(--green);} .c-precip{color:#7eb8d4;} .c-uv{color:var(--amber);}
+.c-kp{color:var(--purple);} .c-sat{color:var(--green);}
+
+/* ── Compass ── */
+.compass{width:50px;height:50px;position:relative;flex-shrink:0;}
+.c-ring{width:50px;height:50px;border:2px solid var(--border);border-radius:50%;position:absolute;}
+.c-arrow{position:absolute;top:50%;left:50%;width:3px;height:20px;background:var(--accent);border-radius:2px;transform-origin:bottom center;margin-left:-1.5px;margin-top:-20px;}
+.c-n{position:absolute;top:-1px;left:50%;transform:translateX(-50%);font-size:0.5rem;color:var(--muted);font-family:'IBM Plex Mono',monospace;}
+
+/* ── Bars ── */
+.bar-track{height:7px;border-radius:4px;background:var(--border);overflow:hidden;margin-top:0.4rem;}
+.bar-fill{height:100%;border-radius:4px;transition:width 0.3s,background 0.3s;}
+.uv-track{height:7px;border-radius:4px;background:linear-gradient(to right,#5ecb8c,#f0b429,#e87030,#e85d5d,#9020c0);position:relative;margin-top:0.4rem;}
+.uv-dot{position:absolute;top:-3px;width:13px;height:13px;background:white;border:2px solid var(--bg);border-radius:50%;transform:translateX(-50%);transition:left 0.3s;}
+
+/* ── Flight verdict ── */
+.verdict{border-radius:10px;padding:1rem 1.2rem;text-align:center;margin-bottom:0.85rem;display:none;}
+.verdict.visible{display:block;}
+.verdict-go{background:#0f2e1a;border:2px solid var(--green);}
+.verdict-warn{background:#2a200a;border:2px solid var(--amber);}
+.verdict-nogo{background:#2a0f0f;border:2px solid var(--red);}
+.verdict-icon{font-size:2rem;margin-bottom:0.3rem;}
+.verdict-text{font-size:1.2rem;font-weight:600;}
+.verdict-go .verdict-text{color:var(--green);}
+.verdict-warn .verdict-text{color:var(--amber);}
+.verdict-nogo .verdict-text{color:var(--red);}
+.verdict-sub{font-size:0.75rem;color:var(--muted);margin-top:0.2rem;}
+
+/* ── Drone checklist ── */
+.check-card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:0.85rem 1rem;margin-bottom:0.6rem;}
+.check-title{font-size:0.6rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:0.6rem;}
+.check-row{display:flex;justify-content:space-between;align-items:center;padding:0.28rem 0;border-bottom:1px solid var(--border);font-size:0.82rem;}
+.check-row:last-child{border-bottom:none;}
+.check-lbl{color:var(--muted);flex:1;}
+.check-val{font-weight:600;text-align:right;}
+.ok{color:var(--green);} .warn{color:var(--amber);} .nok{color:var(--red);}
+.check-advice{font-size:0.78rem;color:var(--cloud);line-height:1.65;}
+
+/* ── Specs table ── */
+.spec-row{display:flex;justify-content:space-between;font-size:0.78rem;padding:0.28rem 0;border-bottom:1px solid var(--border);color:var(--muted);}
+.spec-row:last-child{border-bottom:none;}
+.spec-val{color:var(--text);font-family:'IBM Plex Mono',monospace;text-align:right;max-width:60%;}
+
+/* ── Flight cat badge ── */
+.fcat{display:inline-block;font-family:'IBM Plex Mono',monospace;font-weight:600;font-size:0.75rem;padding:0.18rem 0.55rem;border-radius:4px;}
+.cat-vfr{background:#1a3d2b;color:var(--green);border:1px solid var(--green);}
+.cat-mvfr{background:#1a2f4a;color:#6ab0e8;border:1px solid #6ab0e8;}
+.cat-ifr{background:#3d1a1a;color:var(--red);border:1px solid var(--red);}
+.cat-lifr{background:#2d0f2d;color:var(--purple);border:1px solid var(--purple);}
+
+/* ── METAR/TAF ── */
+.mt-card{background:var(--card);border:1px solid var(--border);border-radius:8px;margin-bottom:0.6rem;overflow:hidden;}
+.mt-head{background:var(--mid);padding:0.65rem 1rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.3rem;}
+.mt-icao{font-family:'IBM Plex Mono',monospace;font-size:0.75rem;color:var(--accent);font-weight:600;}
+.mt-time{font-family:'IBM Plex Mono',monospace;font-size:0.7rem;color:var(--muted);}
+.mt-body{padding:0.7rem 1rem;display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;}
+.mt-field{}
+.mt-flabel{font-size:0.6rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:0.1rem;}
+.mt-fval{font-size:0.85rem;font-weight:600;color:var(--text);}
+.mt-fsub{font-size:0.68rem;color:var(--muted);}
+.mt-full{grid-column:1/-1;}
+.cloud-row{display:flex;flex-direction:column;gap:0.25rem;margin-top:0.2rem;}
+.cloud-layer{display:flex;justify-content:space-between;font-size:0.78rem;padding:0.2rem 0;border-bottom:1px solid var(--border);color:var(--cloud);}
+.cloud-layer:last-child{border-bottom:none;}
+.raw-box{font-family:'IBM Plex Mono',monospace;font-size:0.65rem;color:var(--muted);background:var(--mid);border-radius:5px;padding:0.45rem 0.65rem;margin-top:0.5rem;word-break:break-all;line-height:1.6;}
+
+/* TAF period */
+.taf-period{background:var(--card);border:1px solid var(--border);border-radius:8px;margin-bottom:0.6rem;overflow:hidden;}
+.taf-ph{background:var(--mid);padding:0.55rem 0.9rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.25rem;}
+.taf-ptype{font-family:'IBM Plex Mono',monospace;font-size:0.72rem;font-weight:600;}
+.taf-ptime{font-family:'IBM Plex Mono',monospace;font-size:0.67rem;color:var(--muted);}
+.taf-pb{padding:0.6rem 0.9rem;display:grid;grid-template-columns:1fr 1fr;gap:0.4rem;}
+.type-base{color:var(--accent);}.type-becmg{color:var(--amber);}.type-tempo{color:var(--purple);}.type-prob{color:var(--green);}
+
+/* ── Wind calc ── */
+.wc-input{width:100%;background:var(--mid);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:1.1rem;font-weight:600;padding:0.55rem 0.7rem;outline:none;}
+.bft-slider{-webkit-appearance:none;appearance:none;width:100%;height:6px;border-radius:3px;background:var(--border);outline:none;}
+.bft-slider::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--accent);cursor:pointer;border:2px solid var(--bg);}
+.bft-table{width:100%;border-collapse:collapse;font-size:0.75rem;}
+.bft-table th{font-size:0.58rem;letter-spacing:0.07em;text-transform:uppercase;color:var(--muted);padding:0.3rem 0.6rem;text-align:left;border-bottom:1px solid var(--border);}
+.bft-table td{padding:0.28rem 0.6rem;border-bottom:1px solid var(--border);color:var(--cloud);}
+.bft-table tr:last-child td{border-bottom:none;}
+.bft-table td:first-child{font-family:'IBM Plex Mono',monospace;color:var(--accent);}
+.bft-active td{background:var(--mid)!important;color:var(--text)!important;font-weight:600;}
+
+/* ── Luchtruim ── */
+.warn-card{background:#2a0f0f;border:1px solid var(--red);border-radius:8px;padding:0.85rem 1rem;margin-bottom:0.6rem;display:none;}
+.warn-card.visible{display:block;}
+
+/* ── Textarea (METAR/TAF manual input) ── */
+textarea{width:100%;background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:0.8rem;padding:0.85rem;resize:vertical;min-height:100px;outline:none;line-height:1.6;margin-bottom:0.5rem;}
+textarea:focus{border-color:var(--accent);}
+textarea::placeholder{color:var(--muted);}
+.mt-tabs{display:flex;gap:0.4rem;margin-bottom:0.75rem;}
+.mt-tab{flex:1;padding:0.5rem;text-align:center;font-family:'IBM Plex Mono',monospace;font-size:0.75rem;font-weight:600;border-radius:7px;cursor:pointer;border:1px solid var(--border);background:var(--card);color:var(--muted);transition:all 0.15s;}
+.mt-tab.active{background:var(--accent);color:var(--bg);border-color:var(--accent);}
+
+footer{text-align:center;margin-top:1.5rem;font-size:0.65rem;color:var(--muted);line-height:1.8;padding:0 1rem;}
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <div class="app-logo">Drone & Luchtvaart</div>
+  <div class="app-title">Piloot <span>App</span></div>
+  <div class="app-sub">Omgevingsdata · Vliegweer · METAR/TAF · Luchtruim</div>
+</div>
+
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('omgeving')">🌍 Omgeving</button>
+  <button class="tab-btn" onclick="switchTab('drone')">🚁 Drone</button>
+  <button class="tab-btn" onclick="switchTab('metar')">📡 METAR</button>
+  <button class="tab-btn" onclick="switchTab('taf')">📋 TAF</button>
+  <button class="tab-btn" onclick="switchTab('luchtruim')">🚫 Luchtruim</button>
+  <button class="tab-btn" onclick="switchTab('wind')">💨 Wind</button>
+  <button class="tab-btn" onclick="switchTab('specs')">📐 Specs</button>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     PANEL 1: OMGEVING
+════════════════════════════════════════════════════════════════ -->
+<div class="panel active" id="panel-omgeving">
+  <button class="btn-primary" id="locBtn" onclick="getLocation()">📍 Haal data op voor mijn locatie</button>
+  <div class="input-row">
+    <input id="placeInput" type="text" placeholder="Plaatsnaam of coördinaten (bijv. 51.933, 5.944)"
+      onkeydown="if(event.key==='Enter')searchPlace()">
+    <button class="btn-secondary" onclick="searchPlace()">Zoek</button>
+  </div>
+  <div class="status-bar" id="statusBar"></div>
+  <div class="err-box" id="errBox"></div>
+
+  <div class="loc-bar" id="locBar">
+    <div class="loc-name" id="locName"></div>
+    <div class="loc-dm" id="locDM"></div>
+    <div class="loc-dd" id="locDD"></div>
+    <div class="loc-addr" id="locAddr"></div>
+    <div class="loc-time" id="locTime"></div>
+  </div>
+
+  <div id="omgevingGrid" style="display:none;">
+    <div class="d-grid">
+      <div class="d-card">
+        <button class="btn-copy" onclick="copyVal('dTemp')">⎘</button>
+        <div class="d-icon">🌡️</div><div class="d-label">Temperatuur</div>
+        <div class="d-val c-temp" id="dTemp">–<span class="d-unit">°C</span></div>
+        <div class="d-sub" id="dTempSub"></div>
+      </div>
+      <div class="d-card">
+        <button class="btn-copy" onclick="copyVal('dVis')">⎘</button>
+        <div class="d-icon">👁️</div><div class="d-label">Zichtbaarheid</div>
+        <div class="d-val c-vis" id="dVis">–<span class="d-unit">km</span></div>
+        <div class="d-sub" id="dVisSub"></div>
+      </div>
+      <div class="d-card">
+        <button class="btn-copy" onclick="copyVal('dPrecip')">⎘</button>
+        <div class="d-icon">🌧️</div><div class="d-label">Neerslag kans</div>
+        <div class="d-val c-precip" id="dPrecip">–<span class="d-unit">%</span></div>
+        <div class="d-sub" id="dPrecipSub"></div>
+      </div>
+      <div class="d-card">
+        <button class="btn-copy" onclick="copyVal('dWind')">⎘</button>
+        <div class="d-icon">💨</div><div class="d-label">Wind</div>
+        <div class="d-val c-wind" id="dWind">–<span class="d-unit">m/s</span></div>
+        <div class="d-sub" id="dWindSub"></div>
+      </div>
+      <div class="d-card">
+        <button class="btn-copy" onclick="copyVal('dGust')">⎘</button>
+        <div class="d-icon">💨</div><div class="d-label">Windvlagen</div>
+        <div class="d-val c-gust" id="dGust">–<span class="d-unit">m/s</span></div>
+        <div class="d-sub" id="dGustSub"></div>
+      </div>
+      <div class="d-card">
+        <button class="btn-copy" onclick="copyVal('dDir')">⎘</button>
+        <div class="d-icon">🧭</div><div class="d-label">Windrichting</div>
+        <div class="d-val c-wind" id="dDir" style="font-size:1.1rem;">–</div>
+        <div class="d-sub" id="dDirTxt"></div>
+      </div>
+      <div class="d-card wide" style="display:flex;align-items:center;gap:1.2rem;padding:0.85rem 1rem;">
+        <div class="compass"><div class="c-ring"></div><div class="c-n">N</div><div class="c-arrow" id="cArrow"></div></div>
+        <div style="flex:1;">
+          <div class="d-label">Windrichting kompas</div>
+          <div class="d-val c-wind" id="dDeg" style="font-size:1.6rem;">–°</div>
+          <div class="d-sub" id="dDirFull"></div>
+        </div>
+      </div>
+      <div class="d-card wide">
+        <button class="btn-copy" onclick="copyVal('dUV')">⎘</button>
+        <div class="d-icon">☀️</div><div class="d-label">UV Index</div>
+        <div style="display:flex;align-items:center;gap:1rem;">
+          <div><div class="d-val c-uv" id="dUV">–</div><div class="d-sub" id="dUVSub"></div></div>
+          <div style="flex:1;"><div class="uv-track"><div class="uv-dot" id="uvDot" style="left:0%"></div></div>
+            <div style="display:flex;justify-content:space-between;font-size:0.58rem;color:var(--muted);margin-top:0.35rem;"><span>0</span><span>3</span><span>6</span><span>8</span><span>11+</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="d-card wide">
+        <button class="btn-copy" onclick="copyVal('dKp')">⎘</button>
+        <div class="d-icon">🌌</div><div class="d-label">Kp-index (geomagnetisch)</div>
+        <div style="display:flex;align-items:center;gap:1rem;">
+          <div><div class="d-val c-kp" id="dKp">–</div><div class="d-sub" id="dKpSub"></div></div>
+          <div style="flex:1;"><div class="bar-track"><div class="bar-fill" id="kpBar" style="width:0%;background:var(--green);"></div></div>
+            <div style="display:flex;justify-content:space-between;font-size:0.58rem;color:var(--muted);margin-top:0.35rem;"><span>0</span><span>3</span><span>5</span><span>9</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="d-card">
+        <button class="btn-copy" onclick="copyVal('dSat')">⎘</button>
+        <div class="d-icon">🛰️</div><div class="d-label">Zichtbare satellieten</div>
+        <div class="d-val c-sat" id="dSat">–</div>
+        <div class="d-sub" id="dSatSub">komende 24 uur</div>
+      </div>
+      <div class="d-card">
+        <div class="d-icon">🔵</div><div class="d-label">Luchtdruk</div>
+        <div class="d-val" id="dPres" style="color:var(--cloud);">–<span class="d-unit">hPa</span></div>
+      </div>
+    </div>
+    <button class="btn-export" id="exportBtn" onclick="exportXLSX()">📥 Exporteer naar Excel (Piloot Logboek)</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     PANEL 2: DRONE ADVIES
+════════════════════════════════════════════════════════════════ -->
+<div class="panel" id="panel-drone">
+  <div class="verdict" id="verdict">
+    <div class="verdict-icon" id="verdictIcon"></div>
+    <div class="verdict-text" id="verdictText"></div>
+    <div class="verdict-sub" id="verdictSub"></div>
+  </div>
+  <p style="color:var(--muted);font-size:0.8rem;margin-bottom:0.75rem;" id="droneNotice">Haal eerst data op via het tabblad 🌍 Omgeving.</p>
+  <div class="check-card" id="droneChecklist" style="display:none;">
+    <div class="check-title">Checklist vliegbaarheid DJI Mini 5 Pro</div>
+    <div id="droneRows"></div>
+  </div>
+  <div class="check-card" id="droneAdviceCard" style="display:none;">
+    <div class="check-title">Toelichting</div>
+    <div class="check-advice" id="droneAdvice"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     PANEL 3: METAR
+════════════════════════════════════════════════════════════════ -->
+<div class="panel" id="panel-metar">
+  <div class="mt-tabs">
+    <div class="mt-tab active" onclick="switchMT('metar-auto')">📍 Automatisch</div>
+    <div class="mt-tab" onclick="switchMT('metar-manual')">✏️ Handmatig</div>
+  </div>
+  <div id="metar-auto">
+    <p style="color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;" id="metarAutoNote">METAR wordt automatisch opgehaald als je data ophaalt via 🌍 Omgeving.</p>
+    <div id="metarAutoResult"></div>
+  </div>
+  <div id="metar-manual" style="display:none;">
+    <textarea id="metarInput" placeholder="Plak hier je METAR-bericht...&#10;&#10;Voorbeeld:&#10;METAR EHDL 140655Z AUTO 30009KT 9999 -RA BKN019 14/10 Q1016="></textarea>
+    <button class="btn-primary" onclick="parseManualMETAR()">Decodeer METAR</button>
+    <div id="metarManualResult"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     PANEL 4: TAF
+════════════════════════════════════════════════════════════════ -->
+<div class="panel" id="panel-taf">
+  <div class="mt-tabs">
+    <div class="mt-tab active" onclick="switchTAF('taf-auto')">📍 Automatisch</div>
+    <div class="mt-tab" onclick="switchTAF('taf-manual')">✏️ Handmatig</div>
+  </div>
+  <div id="taf-auto">
+    <p style="color:var(--muted);font-size:0.8rem;margin-bottom:0.5rem;" id="tafAutoNote">TAF wordt automatisch opgehaald als je data ophaalt via 🌍 Omgeving.</p>
+    <div id="tafAutoResult"></div>
+  </div>
+  <div id="taf-manual" style="display:none;">
+    <textarea id="tafInput" placeholder="Plak hier je TAF-bericht...&#10;&#10;Voorbeeld:&#10;TAF EHVK 141100Z 1412/1518 27012KT 9999 BKN025&#10;  TEMPO 1412/1416 -RASN BKN010="></textarea>
+    <button class="btn-primary" onclick="parseManualTAF()">Decodeer TAF</button>
+    <div id="tafManualResult"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     PANEL 5: LUCHTRUIM
+════════════════════════════════════════════════════════════════ -->
+<div class="panel" id="panel-luchtruim">
+  <div class="warn-card" id="luchtWarn">
+    <div class="check-title" style="color:var(--red);">⚠️ Waarschuwing</div>
+    <div id="luchtWarnTxt" style="font-size:0.82rem;color:var(--red);line-height:1.6;"></div>
+  </div>
+  <div class="check-card">
+    <div class="check-title">📍 Luchtruim op jouw locatie</div>
+    <div id="luchtRows"><div style="color:var(--muted);font-size:0.8rem;">Haal eerst data op via 🌍 Omgeving.</div></div>
+  </div>
+  <div class="check-card">
+    <div class="check-title">📋 NOTAM-bronnen</div>
+    <div id="notamLinks" style="font-size:0.82rem;line-height:2;"></div>
+  </div>
+  <div class="check-card">
+    <div class="check-title">📜 EASA Open categorie – vaste regelgeving NL</div>
+    <div id="regelRows"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     PANEL 6: WINDCALCULATOR
+════════════════════════════════════════════════════════════════ -->
+<div class="panel" id="panel-wind">
+  <div class="check-card">
+    <div class="check-title">Beaufort schuifregelaar</div>
+    <div style="display:flex;align-items:center;gap:0.8rem;margin-top:0.3rem;">
+      <input type="range" class="bft-slider" id="bftSlider" min="0" max="12" step="1" value="3" oninput="fromBft(this.value)" style="flex:1;">
+      <div id="bftSliderVal" style="font-family:'IBM Plex Mono',monospace;font-size:1.5rem;font-weight:600;color:var(--accent);min-width:1.8rem;text-align:center;">3</div>
+    </div>
+  </div>
+  <div class="check-card">
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.6rem;">
+      <div><div class="check-title" style="margin-bottom:0.3rem;">m/s</div><input type="number" class="wc-input" id="wcMs" min="0" max="100" step="0.1" placeholder="0.0" oninput="fromMs(this.value)"></div>
+      <div><div class="check-title" style="margin-bottom:0.3rem;">km/u</div><input type="number" class="wc-input" id="wcKmh" min="0" max="400" step="1" placeholder="0" oninput="fromKmh(this.value)"></div>
+      <div><div class="check-title" style="margin-bottom:0.3rem;">knopen</div><input type="number" class="wc-input" id="wcKt" min="0" max="200" step="0.1" placeholder="0.0" oninput="fromKt(this.value)"></div>
+    </div>
+  </div>
+  <div class="check-card" style="display:flex;align-items:center;gap:1rem;">
+    <div id="wcIcon" style="font-size:1.8rem;">🌬️</div>
+    <div>
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:0.7rem;color:var(--accent);letter-spacing:0.1em;" id="wcNum">BEAUFORT 3</div>
+      <div style="font-size:1rem;font-weight:600;margin-top:0.1rem;" id="wcName">Matige wind</div>
+      <div style="font-size:0.7rem;color:var(--muted);margin-top:0.1rem;" id="wcRange"></div>
+    </div>
+  </div>
+  <div style="margin-bottom:0.75rem;"><div class="bar-track"><div class="bar-fill" id="wcBar" style="width:25%;background:#a8d872;"></div></div></div>
+  <div class="d-grid" style="margin-bottom:0.75rem;">
+    <div class="d-card"><div class="d-label">💨 m/s</div><div class="d-val" id="wcResMs" style="font-size:1.2rem;">–</div><div class="d-sub">meter per seconde</div></div>
+    <div class="d-card"><div class="d-label">🚗 km/u</div><div class="d-val" id="wcResKmh" style="font-size:1.2rem;">–</div><div class="d-sub">kilometer per uur</div></div>
+    <div class="d-card"><div class="d-label">⚓ knopen</div><div class="d-val" id="wcResKt" style="font-size:1.2rem;">–</div><div class="d-sub">nautische mijl/uur</div></div>
+    <div class="d-card"><div class="d-label">🌬️ Beaufort</div><div class="d-val" id="wcResBft" style="font-size:1.2rem;">–</div><div class="d-sub" id="wcResBftDesc"></div></div>
+  </div>
+  <div class="check-card" style="padding:0;">
+    <div class="check-title" style="padding:0.7rem 1rem 0.4rem;">Beaufort schaal</div>
+    <table class="bft-table"><thead><tr><th>Bft</th><th>Naam</th><th>m/s</th><th>kt</th><th>km/u</th></tr></thead><tbody id="wcTable"></tbody></table>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════
+     PANEL 7: SPECS DJI Mini 5 Pro
+════════════════════════════════════════════════════════════════ -->
+<div class="panel" id="panel-specs">
+  <div class="check-card">
+    <div class="check-title">DJI Mini 5 Pro – vlieglimieten</div>
+    <div id="specRows"></div>
+  </div>
+  <div class="check-card">
+    <div class="check-title">ℹ️ Disclaimer</div>
+    <div class="check-advice">Deze app geeft een indicatie op basis van weerdata en DJI-specificaties. Controleer altijd lokale luchtruimbeperkingen via <strong>DroneGuard</strong> of de <strong>LVNL-kaart</strong> voor je vlucht. De app is geen officiële vliegautorisatie.</div>
+  </div>
+</div>
+
+<footer>
+  Weer &amp; UV: Open-Meteo · Kp: NOAA SWPC · Satellieten: Pollux Labs · METAR/TAF: aviationweather.gov<br>
+  Tijden in UTC tenzij anders vermeld · Niet geschikt als enige bron voor vluchtplanning
+</footer>
+
+<script>
+'use strict';
+// ═══════════════════════════════════════════════════════════════
+// SHARED HELPERS
+// ═══════════════════════════════════════════════════════════════
+const WIND_DIRS=['N','NNO','NO','ONO','O','OZO','ZO','ZZO','Z','ZZW','ZW','WZW','W','WNW','NW','NNW'];
+function degToDir(d){if(d===null||d===undefined)return'–';return WIND_DIRS[Math.round(d/22.5)%16];}
+function ktToKmh(kt){return Math.round(kt*1.852);}
+function ktToMs(kt){return(kt*0.514444);}
+function msToKmh(ms){return Math.round(ms*3.6);}
+function msToKt(ms){return(ms*1.94384);}
+function ftToM(ft){return Math.round(ft*0.3048);}
+function msToBft(ms){const s=[0.3,1.6,3.4,5.5,8.0,10.8,13.9,17.2,20.8,24.5,28.5,32.7];for(let i=0;i<s.length;i++)if(ms<s[i])return i;return 12;}
+function dewpointToRH(T,Td){return Math.round(100*Math.exp((17.625*Td)/(243.04+Td))/Math.exp((17.625*T)/(243.04+T)));}
+function toDM(deg,isLat){const abs=Math.abs(deg),d=Math.floor(abs),m=((abs-d)*60).toFixed(4),dir=isLat?(deg>=0?'N':'S'):(deg>=0?'E':'W');return`${d}° ${m}' ${dir}`;}
+
+const COVER_NL={SKC:'Onbewolkt',CLR:'Onbewolkt',FEW:'Weinig bewolkt',SCT:'Gedeeltelijk bewolkt',BKN:'Grotendeels bewolkt',OVC:'Geheel bewolkt',NSC:'Geen significante bewolking',VV:'Verticaal zicht'};
+const COVER_FR={SKC:'0/8',CLR:'0/8',FEW:'1–2/8',SCT:'3–4/8',BKN:'5–7/8',OVC:'8/8'};
+const WX_INT={'-':'Lichte ','+':'Zware ','VC':'In de buurt: '};
+const WX_DESC={MI:'ondiepe ',PR:'gedeeltelijke ',BC:'banken van ',DR:'waaiende ',BL:'stuivende ',SH:'buiachtige ',TS:'onweer met ',FZ:'aanvriessende '};
+const WX_CODES={RA:'regen',DZ:'motregen',SN:'sneeuw',SG:'sneeuwkorrels',IC:'ijskristallen',PL:'ijskorrels',GR:'hagel',GS:'kleine hagel',FG:'mist',BR:'nevel',HZ:'waas',FU:'rook',DU:'stof',SA:'zand',VA:'vulkaanas',SQ:'windstoot',SS:'zandstorm',DS:'stofstorm',PO:'stofwervels',TS:'onweer',FC:'trombe',UP:'onbekende neerslag'};
+function decodeWX(tok){let s=tok,pre='';if(s.startsWith('-')||s.startsWith('+'))pre=WX_INT[s[0]]||'',s=s.slice(1);else if(s.startsWith('VC'))pre=WX_INT['VC'],s=s.slice(2);for(const d of Object.keys(WX_DESC))if(s.startsWith(d)){pre+=WX_DESC[d];s=s.slice(d.length);break;}const out=pre+(WX_CODES[s]||s);return out.charAt(0).toUpperCase()+out.slice(1);}
+function parseClouds(tokens,i){const layers=[],pat=/^(SKC|CLR|NSC|NCD|FEW|SCT|BKN|OVC|VV)(\d{3})(CB|TCU)?$/;while(tokens[i]&&(pat.test(tokens[i])||['SKC','CLR','NSC'].includes(tokens[i]))){const m=tokens[i].match(pat);if(m)layers.push({cover:m[1],hM:ftToM(parseInt(m[2])*100),extra:m[3]||''});else layers.push({cover:tokens[i],hM:null,extra:''});i++;}return{layers,i};}
+function renderClouds(layers){if(!layers.length)return'<span style="color:var(--muted)">Geen wolkenwaarneming</span>';return'<div class="cloud-row">'+layers.map(cl=>{const fr=COVER_FR[cl.cover]||'';return`<div class="cloud-layer"><span>${COVER_NL[cl.cover]||cl.cover}${cl.extra?' · '+cl.extra:''}${fr?' <span style="color:var(--muted);font-size:0.65rem">'+fr+'</span>':''}</span><span style="font-family:'IBM Plex Mono',monospace">${cl.hM!==null?cl.hM+' m':''}</span></div>`;}).join('')+'</div>';}
+function lowestBKN(layers){let l=null;for(const cl of layers)if((cl.cover==='BKN'||cl.cover==='OVC')&&cl.hM!==null&&(l===null||cl.hM<l))l=cl.hM;return l;}
+function flightCat(vis,ceil){if(vis<1500||(ceil!==null&&ceil<150))return['LIFR','cat-lifr'];if(vis<4800||(ceil!==null&&ceil<300))return['IFR','cat-ifr'];if(vis<8000||(ceil!==null&&ceil<1000))return['MVFR','cat-mvfr'];return['VFR','cat-vfr'];}
+function parseWindToken(tok){const m=tok&&tok.match(/^(\d{3}|VRB)(\d{2,3})(G(\d{2,3}))?KT$/);if(!m)return null;return{dir:m[1],spd:parseInt(m[2]),gust:m[4]?parseInt(m[4]):null};}
+function renderWindStr(w){if(!w)return{main:'–',sub:''};const km=ktToKmh(w.spd),ms=ktToMs(w.spd).toFixed(1),kt=w.spd;if(w.dir==='VRB')return{main:'Variabel',sub:`${ms} m/s · ${km} km/u · ${kt} kt · Bft ${msToBft(parseFloat(ms))}`};let sub=`${ms} m/s · ${km} km/u · ${kt} kt · Bft ${msToBft(parseFloat(ms))}`;if(w.gust)sub+=` · stoten ${ktToMs(w.gust).toFixed(1)} m/s`;return{main:`${degToDir(parseInt(w.dir))} (${w.dir}°)`,sub};}
+
+// ── UI helpers ──
+function switchTab(name){document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',['omgeving','drone','metar','taf','luchtruim','wind','specs'][i]===name));document.querySelectorAll('.panel').forEach((p,i)=>p.classList.toggle('active',['omgeving','drone','metar','taf','luchtruim','wind','specs'][i]===name));}
+function switchMT(id){document.querySelectorAll('#panel-metar .mt-tab').forEach((t,i)=>t.classList.toggle('active',['metar-auto','metar-manual'][i]===id));['metar-auto','metar-manual'].forEach(n=>{const el=document.getElementById(n);if(el)el.style.display=n===id?'block':'none';});}
+function switchTAF(id){document.querySelectorAll('#panel-taf .mt-tab').forEach((t,i)=>t.classList.toggle('active',['taf-auto','taf-manual'][i]===id));['taf-auto','taf-manual'].forEach(n=>{const el=document.getElementById(n);if(el)el.style.display=n===id?'block':'none';});}
+function setStatus(msg,spin=false){document.getElementById('statusBar').innerHTML=(spin?'<span class="spinner"></span>':'')+msg;}
+function showErr(msg){const e=document.getElementById('errBox');e.innerHTML=msg;e.classList.add('visible');}
+function hideErr(){document.getElementById('errBox').classList.remove('visible');}
+function copyVal(id){const el=document.getElementById(id);if(!el)return;const txt=el.textContent.trim();navigator.clipboard.writeText(txt).then(()=>{const b=el.parentElement.querySelector('.btn-copy');if(b){const orig=b.textContent;b.textContent='✓';setTimeout(()=>b.textContent=orig,1200);}});}
+
+// ═══════════════════════════════════════════════════════════════
+// LOCATION & DATA FETCH
+// ═══════════════════════════════════════════════════════════════
+let _appData={};
+
+async function getLocation(){
+  hideErr();
+  document.getElementById('locBtn').disabled=true;
+  setStatus('Locatie ophalen…',true);
+  if(!navigator.geolocation){showErr('Locatietoegang niet ondersteund.');document.getElementById('locBtn').disabled=false;return;}
+  navigator.geolocation.getCurrentPosition(
+    async pos=>{await fetchAll(pos.coords.latitude,pos.coords.longitude);document.getElementById('locBtn').disabled=false;},
+    err=>{const msgs={1:'Locatietoegang geweigerd. Open in Safari → AA → Websiteinstellingen → Locatie: Toestaan.',2:'Locatie niet beschikbaar.',3:'Time-out.'};showErr(msgs[err.code]||'Locatiefout.');setStatus('');document.getElementById('locBtn').disabled=false;},
+    {timeout:15000,maximumAge:60000}
+  );
+}
+
+async function searchPlace(){
+  const q=document.getElementById('placeInput').value.trim();
+  if(!q){showErr('Voer een plaatsnaam of coördinaten in.');return;}
+  hideErr();
+  const cm=q.match(/^(-?\d{1,3}(?:[.,]\d+)?)[°\s,]+(-?\d{1,3}(?:[.,]\d+)?)/);
+  if(cm){const lat=parseFloat(cm[1].replace(',','.')),lon=parseFloat(cm[2].replace(',','.'));if(lat>=-90&&lat<=90&&lon>=-180&&lon<=180){setStatus('Coördinaten gevonden…',true);await fetchAll(lat,lon);return;}}
+  setStatus(`"${q}" zoeken…`,true);
+  try{
+    const r=await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=1`,{headers:{'Accept-Language':'nl','User-Agent':'piloot-app'}});
+    const d=await r.json();
+    if(!d.length){showErr(`"${q}" niet gevonden.`);setStatus('');return;}
+    setStatus(`${d[0].display_name.split(',')[0]} gevonden…`,true);
+    await fetchAll(parseFloat(d[0].lat),parseFloat(d[0].lon));
+  }catch(e){showErr('Zoekfout: '+e.message);setStatus('');}
+}
+
+async function fetchAll(lat,lon){
+  // Geocode
+  let placeName=`${lat.toFixed(4)}°N, ${lon.toFixed(4)}°E`, fullAddr='', road='', city='', postcode='', country='';
+  try{
+    const gr=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`,{headers:{'Accept-Language':'nl','User-Agent':'piloot-app'}});
+    const gd=await gr.json();const a=gd.address||{};
+    city=a.city||a.town||a.village||a.municipality||'';
+    road=a.road||a.pedestrian||a.footway||'';
+    postcode=a.postcode||'';country=a.country||'';
+    placeName=city||placeName;
+    fullAddr=[road+(a.house_number?' '+a.house_number:''),postcode+(city?' '+city:''),country].filter(s=>s.trim()).join(', ');
+  }catch(e){}
+
+  // Show location
+  const lb=document.getElementById('locBar');lb.classList.add('visible');
+  document.getElementById('locName').textContent=placeName;
+  document.getElementById('locDM').textContent=`${toDM(lat,true)}   ${toDM(lon,false)}`;
+  document.getElementById('locDD').textContent=`${lat.toFixed(5)}°N, ${lon.toFixed(5)}°E`;
+  document.getElementById('locAddr').textContent=fullAddr;
+  document.getElementById('locTime').textContent='Bijgewerkt: '+new Date().toLocaleString('nl-NL',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+
+  setStatus('Weerdata ophalen…',true);
+
+  // Parallel fetch
+  const [wxRes,kpRes,satRes]=await Promise.allSettled([
+    fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,visibility,precipitation_probability,precipitation,weather_code,surface_pressure,wind_speed_10m,wind_gusts_10m,wind_direction_10m,uv_index&wind_speed_unit=ms&timezone=auto&forecast_days=1`).then(r=>r.json()),
+    fetch('https://services.swpc.noaa.gov/json/planetary_k_index_1m.json').then(r=>r.json()),
+    fetch(`https://iss-api.polluxlabs.io/iss-pass?lat=${lat}&lon=${lon}&visible_only=true&passes=10`).then(r=>r.json()),
+  ]);
+
+  let weatherData={},kpVal='–',satCount='–',windMs=0,gustMs=0,tempC=0,precipPct=0,visKm=10,hasPrecip=false,isDangerous=false,wmoCode=0;
+
+  // Weather
+  if(wxRes.status==='fulfilled'){
+    const c=wxRes.value.current;
+    tempC=c.temperature_2m;
+    const vis=(c.visibility/1000);
+    precipPct=c.precipitation_probability??0;
+    windMs=c.wind_speed_10m;
+    gustMs=c.wind_gusts_10m;
+    const dir=c.wind_direction_10m;
+    const uv=c.uv_index??0;
+    wmoCode=c.weather_code??0;
+    visKm=vis;
+    const pres=c.surface_pressure;
+    const humid=c.relative_humidity_2m;
+    hasPrecip=wmoCode>=51;isDangerous=wmoCode>=80;
+    const bft=msToBft(windMs);
+    const wmoTxt=wmoToText(wmoCode);
+
+    document.getElementById('dTemp').innerHTML=`${tempC.toFixed(1)}<span class="d-unit">°C</span>`;
+    document.getElementById('dTempSub').textContent=tempC<0?'Onder nul':tempC<10?'Koud':tempC<20?'Fris':tempC<28?'Aangenaam':'Warm';
+    document.getElementById('dVis').innerHTML=`${vis.toFixed(1)}<span class="d-unit">km</span>`;
+    document.getElementById('dVisSub').textContent=vis>=10?'Uitstekend':vis>=5?'Goed':vis>=1?'Matig':'Slecht';
+    document.getElementById('dPrecip').innerHTML=`${precipPct}<span class="d-unit">%</span>`;
+    document.getElementById('dPrecipSub').textContent=precipPct>=70?'Grote kans':precipPct>=40?'Kans':precipPct>=20?'Kleine kans':'Droog';
+    document.getElementById('dWind').innerHTML=`${windMs.toFixed(1)}<span class="d-unit">m/s</span>`;
+    document.getElementById('dWindSub').textContent=`${msToKmh(windMs)} km/u · ${msToKt(windMs).toFixed(1)} kt · Bft ${bft}`;
+    document.getElementById('dGust').innerHTML=`${gustMs.toFixed(1)}<span class="d-unit">m/s</span>`;
+    document.getElementById('dGustSub').textContent=`${msToKmh(gustMs)} km/u · ${msToKt(gustMs).toFixed(1)} kt`;
+    document.getElementById('dDir').textContent=`${degToDir(dir)}`;
+    document.getElementById('dDirTxt').textContent=`Uit het ${degToDir(dir)}`;
+    document.getElementById('dDeg').textContent=`${dir}°`;
+    document.getElementById('dDirFull').textContent=`Uit het ${degToDir(dir)}`;
+    document.getElementById('cArrow').style.transform=`rotate(${dir}deg)`;
+    document.getElementById('dUV').textContent=uv.toFixed(1);
+    const uvLbl=uv<3?'Laag':uv<6?'Matig':uv<8?'Hoog':uv<11?'Zeer hoog':'Extreem';
+    document.getElementById('dUVSub').textContent=uvLbl;
+    document.getElementById('uvDot').style.left=Math.min(100,(uv/12)*100)+'%';
+    document.getElementById('dPres').innerHTML=`${Math.round(pres)}<span class="d-unit">hPa</span>`;
+    weatherData={temp:tempC.toFixed(1),vis:vis.toFixed(1),precip:precipPct,wind:windMs.toFixed(1),gust:gustMs.toFixed(1),windDir:dir,windDirTxt:degToDir(dir),uv:uv.toFixed(1),pres:Math.round(pres),humid,wmoTxt,bft};
+
+    // Auto METAR display (weather summary as METAR-style)
+    renderAutoWeatherSummary(c,placeName,lat,lon);
+  }
+
+  // Kp
+  if(kpRes.status==='fulfilled'){
+    const latest=kpRes.value[kpRes.value.length-1];
+    const kp=parseFloat(latest.kp_index);kpVal=kp.toFixed(1);
+    document.getElementById('dKp').textContent=kpVal;
+    const kpLbl=kp<1?'Rustig':kp<3?'Zwak':kp<4?'Licht':kp<5?'Onrustig':kp<5?'Kleine storm':kp<7?'Matige storm':kp<9?'Zware storm':'Extreme storm';
+    document.getElementById('dKpSub').textContent=kpLbl+(kp>=5?' – Aurora mogelijk!':'');
+    const kpPct=(kp/9)*100,kpColor=kp<3?'var(--green)':kp<5?'var(--amber)':kp<7?'var(--red)':'var(--purple)';
+    document.getElementById('kpBar').style.width=kpPct+'%';document.getElementById('kpBar').style.background=kpColor;
+    if(kp>=5)document.getElementById('dKp').style.color='var(--amber)';
+  }
+
+  // Satellites
+  if(satRes.status==='fulfilled'&&satRes.value.passes){
+    const passes=satRes.value.passes.filter(p=>p.visible);
+    satCount=passes.length.toString();
+    document.getElementById('dSat').textContent=satCount;
+    document.getElementById('dSatSub').textContent=satCount==='1'?'zichtbare ISS-passage (24u)':`zichtbare ISS-passages (24u)`;
+  }
+
+  // Store for export
+  _appData={time:new Date().toLocaleString('nl-NL'),place:placeName,coordsDM:`${toDM(lat,true)} ${toDM(lon,false)}`,coordsDD:`${lat.toFixed(5)}°N, ${lon.toFixed(5)}°E`,address:fullAddr,...weatherData,kp:kpVal,sat:satCount};
+
+  // Drone assessment
+  renderDroneAdvice({windMs,gustMs,tempC,hasPrecip,isDangerous,visM:visKm*1000,wmoCode});
+
+  // Luchtruim
+  renderLuchtruim(lat,lon);
+
+  // Fetch TAF for nearby station
+  fetchNearbyTAF(lat,lon);
+
+  document.getElementById('omgevingGrid').style.display='block';
+  const eb=document.getElementById('exportBtn');eb.classList.add('visible');
+  setStatus('');
+}
+
+function wmoToText(code){if(code===0)return'Helder';if(code<=2)return'Gedeeltelijk bewolkt';if(code===3)return'Bewolkt';if(code<=49)return'Mist';if(code<=59)return'Motregen';if(code<=69)return'Regen';if(code<=79)return'Sneeuw';if(code<=84)return'Buien';if(code<=94)return'Onweer';return'Zwaar onweer/hagel';}
+
+// ── Auto weather summary in METAR tab ──
+function renderAutoWeatherSummary(c,place,lat,lon){
+  const div=document.getElementById('metarAutoResult');
+  const note=document.getElementById('metarAutoNote');
+  note.style.display='none';
+  const windMs=c.wind_speed_10m,gustMs=c.wind_gusts_10m,dir=c.wind_direction_10m;
+  const vis=(c.visibility/1000).toFixed(1);
+  const temp=c.temperature_2m.toFixed(1);
+  const bft=msToBft(windMs);
+  const wxTxt=wmoToText(c.weather_code);
+  const fcat=flightCat(c.visibility,null);
+  div.innerHTML=`<div class="mt-card">
+    <div class="mt-head">
+      <div><div class="mt-icao">${place}</div><div class="mt-time">Open-Meteo · actueel</div></div>
+      <span class="fcat ${fcat[1]}">${fcat[0]}</span>
+    </div>
+    <div class="mt-body">
+      <div class="mt-field"><div class="mt-flabel">💨 Wind</div><div class="mt-fval">${degToDir(dir)} (${dir}°)</div><div class="mt-fsub">${windMs.toFixed(1)} m/s · ${msToKmh(windMs)} km/u · Bft ${bft}</div></div>
+      <div class="mt-field"><div class="mt-flabel">💨 Windvlagen</div><div class="mt-fval">${gustMs.toFixed(1)} m/s</div><div class="mt-fsub">${msToKmh(gustMs)} km/u</div></div>
+      <div class="mt-field"><div class="mt-flabel">👁️ Zicht</div><div class="mt-fval">${parseFloat(vis)>=10?'≥ 10':vis} km</div></div>
+      <div class="mt-field"><div class="mt-flabel">🌡️ Temperatuur</div><div class="mt-fval">${temp}°C</div></div>
+      <div class="mt-field mt-full"><div class="mt-flabel">🌤️ Weer</div><div class="mt-fval">${wxTxt}</div></div>
+    </div>
+  </div>`;
+}
+
+// ── Fetch nearest TAF ──
+const TAF_STATIONS=[
+  {icao:'EHAM',name:'Amsterdam Schiphol',lat:52.308,lon:4.764},
+  {icao:'EHVK',name:'Volkel',lat:51.657,lon:5.707},
+  {icao:'EHEH',name:'Eindhoven',lat:51.450,lon:5.374},
+  {icao:'EHDL',name:'Arnhem/Deelen',lat:52.060,lon:5.873},
+  {icao:'EHRD',name:'Rotterdam',lat:51.957,lon:4.437},
+  {icao:'EHTW',name:'Twente',lat:52.274,lon:6.889},
+  {icao:'EHGG',name:'Groningen/Eelde',lat:53.120,lon:6.579},
+  {icao:'EHLE',name:'Lelystad',lat:52.460,lon:5.527},
+];
+function hvDist(a,b,c,d){const R=6371,dL=(c-a)*Math.PI/180,dl=(d-b)*Math.PI/180,x=Math.sin(dL/2)**2+Math.cos(a*Math.PI/180)*Math.cos(c*Math.PI/180)*Math.sin(dl/2)**2;return R*2*Math.atan2(Math.sqrt(x),Math.sqrt(1-x));}
+
+async function fetchNearbyTAF(lat,lon){
+  const st=TAF_STATIONS.map(s=>({...s,d:hvDist(lat,lon,s.lat,s.lon)})).sort((a,b)=>a.d-b.d)[0];
+  const tafNote=document.getElementById('tafAutoNote');
+  tafNote.textContent=`TAF ophalen voor ${st.icao} – ${st.name} (~${Math.round(st.d)} km)…`;
+  const div=document.getElementById('tafAutoResult');
+  try{
+    const url=`https://corsproxy.io/?${encodeURIComponent('https://aviationweather.gov/api/data/taf?ids='+st.icao+'&format=raw')}`;
+    const res=await fetch(url,{signal:AbortSignal.timeout(8000)});
+    const txt=await res.text();
+    const m=txt.match(/TAF[\s\S]+?=/);
+    if(m){
+      tafNote.style.display='none';
+      div.innerHTML=renderTafDecoded(m[0]);
+      return;
+    }
+  }catch(e){}
+  tafNote.textContent=`Geen TAF beschikbaar voor ${st.icao}.`;
+  div.innerHTML=`<a href="https://www.aviationweather.gov/taf/data?ids=${st.icao}&format=raw" target="_blank" style="color:var(--accent);font-size:0.85rem;">→ Bekijk TAF op aviationweather.gov</a>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// METAR PARSER (manual)
+// ═══════════════════════════════════════════════════════════════
+function parseManualMETAR(){
+  const raw=document.getElementById('metarInput').value.trim();
+  const div=document.getElementById('metarManualResult');
+  if(!raw){div.innerHTML='<p style="color:var(--red);font-size:0.82rem;">Voer een METAR in.</p>';return;}
+  const lines=raw.split('\n');
+  let metarLine='';
+  for(const l of lines){if(l.trim().startsWith('METAR')||l.match(/^[A-Z]{4}\s+\d{6}Z/)){metarLine=l.trim();break;}}
+  if(!metarLine)for(const l of lines){if(l.match(/[A-Z]{4}\s+\d{6}Z/)){metarLine=l.trim();break;}}
+  if(!metarLine){div.innerHTML='<p style="color:var(--red);font-size:0.82rem;">Geen geldige METAR gevonden.</p>';return;}
+  div.innerHTML=renderMETARBlock(metarLine,raw);
+}
+
+function renderMETARBlock(metarLine,rawFull){
+  const clean=metarLine.replace(/^METAR\s+(COR\s+)?/,'').replace(/=\s*$/,'').trim();
+  const tokens=clean.split(/\s+/);let i=0;
+  const icao=tokens[i++];
+  const tm=tokens[i]&&tokens[i].match(/^(\d{2})(\d{2})(\d{2})Z$/);
+  let timeStr='–';if(tm){timeStr=`${tm[1]}e ${tm[2]}:${tm[3]} UTC`;i++;}
+  let auto=false;if(tokens[i]==='AUTO'||tokens[i]==='COR'){auto=tokens[i]==='AUTO';i++;}
+  const wind=parseWindToken(tokens[i]);if(wind)i++;
+  if(tokens[i]&&tokens[i].match(/^\d{3}V\d{3}$/))i++;
+  let visStr='–',visM=10000;
+  if(tokens[i]==='CAVOK'){visStr='≥ 10 km (CAVOK)';i++;}
+  else{const vm=tokens[i]&&tokens[i].match(/^(\d{4})$/);if(vm){visM=parseInt(vm[1]);visStr=visM>=9999?'≥ 10 km':`${visM} m`;i++;}}
+  while(tokens[i]&&tokens[i].match(/^R\d{2}[LRC]?\//))i++;
+  const wxPat=/^(\-|\+|VC)?(MI|PR|BC|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP|FG|VA|BR|HZ|DU|FU|SA|PO|SQ|FC|SS|DS|TS)+$/;
+  const wxToks=[];while(tokens[i]&&wxPat.test(tokens[i])){wxToks.push(tokens[i]);i++;}
+  const {layers,i:i2}=parseClouds(tokens,i);const lowest=lowestBKN(layers);
+  let temp=null,dew=null;
+  const td=tokens[i2]&&tokens[i2].match(/^(M?)(\d{2})\/(M?)(\d{2})$/);
+  if(td){temp=(td[1]==='M'?-1:1)*parseInt(td[2]);dew=(td[3]==='M'?-1:1)*parseInt(td[4]);}
+  const i3=td?i2+1:i2;
+  let qnh=null;if(tokens[i3]&&tokens[i3].match(/^Q\d{4}$/))qnh=parseInt(tokens[i3].slice(1));
+  const rh=temp!==null&&dew!==null?dewpointToRH(temp,dew):null;
+  const wRend=renderWindStr(wind);
+  const [cat,catCls]=flightCat(visM,lowest);
+  return`<div class="mt-card"><div class="mt-head"><div><div class="mt-icao">${icao}</div><div class="mt-time">${timeStr}${auto?' · automatisch':''}</div></div><span class="fcat ${catCls}">${cat}</span></div>
+  <div class="mt-body">
+    <div class="mt-field mt-full"><div class="mt-flabel">💨 Wind</div><div class="mt-fval">${wRend.main}</div><div class="mt-fsub">${wRend.sub}</div></div>
+    <div class="mt-field"><div class="mt-flabel">👁️ Zicht</div><div class="mt-fval">${visStr}</div></div>
+    <div class="mt-field"><div class="mt-flabel">🌡️ Temp / Dauwpunt</div><div class="mt-fval">${temp!==null?temp+'°C':' –'} / ${dew!==null?dew+'°C':'–'}</div><div class="mt-fsub">${rh!==null?'RV '+rh+'%':''}</div></div>
+    ${qnh?`<div class="mt-field"><div class="mt-flabel">🔵 QNH</div><div class="mt-fval">${qnh} hPa</div></div>`:''}
+    ${wxToks.length?`<div class="mt-field mt-full"><div class="mt-flabel">🌧️ Weer</div><div class="mt-fval">${wxToks.map(decodeWX).join(', ')}</div></div>`:''}
+    <div class="mt-field mt-full"><div class="mt-flabel">☁️ Bewolking</div>${renderClouds(layers)}</div>
+  </div>
+  <div class="raw-box">${metarLine}</div></div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TAF PARSER
+// ═══════════════════════════════════════════════════════════════
+function renderTafDecoded(raw){
+  const flat=raw.replace(/\n\s+/g,' ').replace(/\n/g,' ').trim();
+  const m=flat.match(/TAF(?:\s+(?:AMD|COR))?\s+([A-Z]{4})\s+(\d{6}Z)\s+(\d{4}\/\d{4})\s+([\s\S]+?)=?\s*$/);
+  if(!m)return'<p style="color:var(--red);font-size:0.82rem;">Kon TAF niet decoderen.</p>';
+  const icao=m[1],issued=m[2],valid=m[3],body=m[4].trim();
+  const im=issued.match(/(\d{2})(\d{2})(\d{2})Z/);
+  const vm=valid.match(/(\d{2})(\d{2})\/(\d{2})(\d{2})/);
+  const issuedStr=im?`${im[1]}e ${im[2]}:${im[3]} UTC`:'?';
+  const validStr=vm?`${vm[1]}e ${vm[2]}:00 – ${vm[3]}e ${vm[4]}:00 UTC`:valid;
+  const splitPat=/(TEMPO|BECMG|PROB\d{2}(?:\s+TEMPO)?|FM\d{6})/g;
+  const matches=[...body.matchAll(splitPat)];
+  const parts=[];
+  if(!matches.length)parts.push({raw:body,type:'BASE'});
+  else{parts.push({raw:body.slice(0,matches[0].index).trim(),type:'BASE'});for(let k=0;k<matches.length;k++){const s=matches[k].index,e=k+1<matches.length?matches[k+1].index:body.length;parts.push({raw:body.slice(s,e).trim(),type:matches[k][0].trim()});}}
+  const typeColors={BASE:'type-base',BECMG:'type-becmg',TEMPO:'type-tempo'};
+  const typeNames={BASE:'Basisbericht',BECMG:'Verandering (BECMG)',TEMPO:'Tijdelijk (TEMPO)',FM:'Vanaf'};
+  let html=`<div style="font-size:0.7rem;color:var(--muted);margin-bottom:0.6rem;">Uitgegeven: ${issuedStr} · Geldig: ${validStr}</div>`;
+  parts.forEach(p=>{
+    const toks=p.raw.split(/\s+/);let i=0;
+    const typeKey=p.type.startsWith('PROB')?'PROB':p.type.startsWith('FM')?'FM':p.type;
+    const colorCls=typeColors[typeKey]||'type-base';
+    let label=typeNames[typeKey]||p.type;
+    let timeRange='';
+    const fmM=p.type.match(/^FM(\d{2})(\d{2})(\d{2})$/);
+    if(fmM)label=`Vanaf ${fmM[1]}e ${fmM[2]}:${fmM[3]} UTC`;
+    if(p.type.startsWith('PROB'))label=`${p.type}% kans`;
+    i=toks[0]===p.type.split(' ')[0]?1:0;
+    if(toks[i]&&toks[i].match(/^\d{4}\/\d{4}$/)){const trm=toks[i].match(/(\d{2})(\d{2})\/(\d{2})(\d{2})/);if(trm)timeRange=`${trm[1]}e ${trm[2]}:00 – ${trm[3]}e ${trm[4]}:00 UTC`;i++;}
+    const wind=parseWindToken(toks[i]);if(wind)i++;
+    let visStr='';
+    if(toks[i]==='CAVOK'){visStr='≥ 10 km (CAVOK)';i++;}
+    else if(toks[i]&&toks[i].match(/^\d{4}$/)){const v=parseInt(toks[i]);visStr=v>=9999?'≥ 10 km':`${v} m`;i++;}
+    const wxPat=/^(\-|\+|VC)?(MI|PR|BC|DR|BL|SH|TS|FZ)?(DZ|RA|SN|SG|IC|PL|GR|GS|UP|FG|VA|BR|HZ|DU|FU|SA|PO|SQ|FC|SS|DS|TS)+$/;
+    const wxToks=[];while(toks[i]&&wxPat.test(toks[i])){wxToks.push(toks[i]);i++;}
+    if(toks[i]==='NSW'){wxToks.push('NSW');i++;}
+    const {layers}=parseClouds(toks,i);
+    const wR=renderWindStr(wind);
+    let body2='';
+    if(wind)body2+=`<div class="mt-field"><div class="mt-flabel">💨 Wind</div><div class="mt-fval">${wR.main}</div><div class="mt-fsub">${wR.sub}</div></div>`;
+    if(visStr)body2+=`<div class="mt-field"><div class="mt-flabel">👁️ Zicht</div><div class="mt-fval">${visStr}</div></div>`;
+    if(wxToks.length)body2+=`<div class="mt-field mt-full"><div class="mt-flabel">🌧️ Weer</div><div class="mt-fval">${wxToks.map(w=>w==='NSW'?'Geen significante neerslag (NSW)':decodeWX(w)).join(', ')}</div></div>`;
+    if(layers.length)body2+=`<div class="mt-field mt-full"><div class="mt-flabel">☁️ Bewolking</div>${renderClouds(layers)}</div>`;
+    if(!body2)body2='<div style="color:var(--muted);font-size:0.78rem;grid-column:1/-1">Geen wijzigingen</div>';
+    html+=`<div class="taf-period"><div class="taf-ph"><span class="taf-ptype ${colorCls}">${label}</span>${timeRange?`<span class="taf-ptime">${timeRange}</span>`:''}</div><div class="taf-pb">${body2}</div></div>`;
+  });
+  html+=`<div class="raw-box">${raw}</div>`;
+  return html;
+}
+
+function parseManualTAF(){
+  const raw=document.getElementById('tafInput').value.trim();
+  const div=document.getElementById('tafManualResult');
+  if(!raw){div.innerHTML='<p style="color:var(--red);font-size:0.82rem;">Voer een TAF in.</p>';return;}
+  div.innerHTML=renderTafDecoded(raw);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DRONE ADVICE
+// ═══════════════════════════════════════════════════════════════
+const MINI5={maxWind:10,maxWindAbs:12,maxGust:12,minTemp:-10,maxTemp:40,warnTemp:35,coldTemp:0,minVisM:1500,warnVisM:3000,maxCeilM:120};
+
+function renderDroneAdvice({windMs,gustMs,tempC,hasPrecip,isDangerous,visM,wmoCode}){
+  document.getElementById('droneNotice').style.display='none';
+  document.getElementById('droneChecklist').style.display='block';
+  document.getElementById('droneAdviceCard').style.display='block';
+  const rows=[],advice=[];
+  let windCls,windVal;
+  if(windMs>MINI5.maxWindAbs){windCls='nok';windVal=`${windMs.toFixed(1)} m/s – boven technische limiet`;}
+  else if(windMs>MINI5.maxWind||gustMs>MINI5.maxGust){windCls='warn';windVal=`${windMs.toFixed(1)} m/s · stoten ${gustMs.toFixed(1)} m/s – aan de grens`;}
+  else{windCls='ok';windVal=`${windMs.toFixed(1)} m/s · stoten ${gustMs.toFixed(1)} m/s`;}
+  rows.push({l:'💨 Wind',v:windVal,c:windCls});
+  if(windCls==='warn')advice.push('Wind nadert de praktische grens (~10 m/s). Vlieg voorzichtig en houd de drone dichtbij.');
+  if(windCls==='nok')advice.push('Wind overschrijdt de technische limiet van de DJI Mini 5 Pro (12 m/s). Niet vliegen.');
+  let wxCls='ok',wxVal='Geen neerslag';
+  if(isDangerous){wxCls='nok';wxVal=wmoToText(wmoCode)+' – gevaarlijk';}
+  else if(hasPrecip){wxCls='nok';wxVal='Neerslag aanwezig';}
+  rows.push({l:'🌧️ Neerslag / weer',v:wxVal,c:wxCls});
+  if(wxCls==='nok'&&isDangerous)advice.push('Onweer of buien: absoluut niet vliegen.');
+  else if(wxCls==='nok')advice.push('De Mini 5 Pro heeft geen IP-waterbestendigheid. Niet vliegen bij neerslag.');
+  let visCls='ok',visVal=visM>=10000?'≥ 10 km':`${(visM/1000).toFixed(1)} km`;
+  if(visM<MINI5.minVisM){visCls='nok';visVal+=` – te beperkt`;}
+  else if(visM<MINI5.warnVisM){visCls='warn';visVal+=` – beperkt`;}
+  rows.push({l:'👁️ Zicht',v:visVal,c:visCls});
+  if(visCls==='nok')advice.push('Zicht onder 1500 m: EASA vereist altijd visueel contact met de drone.');
+  else if(visCls==='warn')advice.push('Beperkt zicht: vlieg op korte afstand.');
+  let tempCls='ok',tempVal=`${tempC.toFixed(1)}°C`;
+  if(tempC<MINI5.minTemp||tempC>MINI5.maxTemp){tempCls='nok';tempVal+=` – buiten bedrijfstemperatuur`;}
+  else if(tempC<MINI5.coldTemp){tempCls='warn';tempVal+=` – koud, accu let op`;}
+  else if(tempC>MINI5.warnTemp){tempCls='warn';tempVal+=` – warm, accu let op`;}
+  rows.push({l:'🌡️ Temperatuur',v:tempVal,c:tempCls});
+  if(tempCls==='nok')advice.push('Temperatuur buiten bedrijfstemperatuur (-10°C tot 40°C).');
+  else if(tempC<MINI5.coldTemp)advice.push('Onder 0°C: houd de accu warm, vlieg kort, land bij 30% batterij.');
+  else if(tempC>MINI5.warnTemp)advice.push('Hoge temperatuur: risico op accuoververhitting.');
+  const hasNok=rows.some(r=>r.c==='nok'),hasWarn=rows.some(r=>r.c==='warn');
+  const v=document.getElementById('verdict');v.className='verdict visible';
+  document.getElementById('verdictIcon').textContent=hasNok?'🚫':hasWarn?'⚠️':'✅';
+  document.getElementById('verdictText').textContent=hasNok?'Niet vliegen':hasWarn?'Voorzichtigheid geboden':'Vliegen OK!';
+  document.getElementById('verdictSub').textContent=hasNok?'Eén of meer limieten overschreden':hasWarn?'Condities acceptabel – wees alert':'Weeromstandigheden gunstig voor DJI Mini 5 Pro';
+  v.classList.add(hasNok?'verdict-nogo':hasWarn?'verdict-warn':'verdict-go');
+  if(!advice.length)advice.push('Geen weerwaarschuwingen. Controleer luchtruimbeperkingen via DroneGuard voor je vlucht.');
+  document.getElementById('droneRows').innerHTML=rows.map(r=>`<div class="check-row"><span class="check-lbl">${r.l}</span><span class="check-val ${r.c}">${r.v}</span></div>`).join('');
+  document.getElementById('droneAdvice').innerHTML=advice.map(a=>`• ${a}`).join('<br><br>');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// LUCHTRUIM
+// ═══════════════════════════════════════════════════════════════
+function renderLuchtruim(lat,lon){
+  const zones=[
+    {name:'TMA Amsterdam (Schiphol)',lat:52.308,lon:4.764,r:20,type:'TMA'},
+    {name:'CTR Eindhoven',lat:51.450,lon:5.374,r:8,type:'CTR'},
+    {name:'CTR Deelen (mil.)',lat:52.060,lon:5.873,r:8,type:'CTR'},
+    {name:'CTR Volkel (mil.)',lat:51.657,lon:5.707,r:8,type:'CTR'},
+    {name:'CTR Gilze-Rijen',lat:51.568,lon:4.931,r:8,type:'CTR'},
+    {name:'CTR Rotterdam',lat:51.957,lon:4.437,r:8,type:'CTR'},
+    {name:'EHR4A Vliehors',lat:53.252,lon:4.926,r:15,type:'Restricted'},
+    {name:'Nationaal Park Hoge Veluwe',lat:52.082,lon:5.825,r:10,type:'Natuur'},
+  ];
+  const rows=[],warnings=[];
+  zones.forEach(z=>{
+    const d=hvDist(lat,lon,z.lat,z.lon);
+    if(d<z.r){warnings.push(`Binnen ${z.type} ${z.name} (~${Math.round(d)} km) – vliegverbod of vergunning vereist.`);rows.push({l:`⛔ ${z.type}: ${z.name}`,v:`${Math.round(d)} km – BEPERKT`,c:'nok'});}
+    else if(d<z.r*1.5)rows.push({l:`⚠️ Nabij ${z.type}: ${z.name}`,v:`${Math.round(d)} km`,c:'warn'});
+  });
+  const wc=document.getElementById('luchtWarn');
+  if(warnings.length){wc.classList.add('visible');document.getElementById('luchtWarnTxt').innerHTML=warnings.map(w=>`⚠️ ${w}`).join('<br><br>');}
+  else wc.classList.remove('visible');
+  if(!rows.length)rows.push({l:'✅ Geen bekende vaste beperkingen',v:'in directe omgeving',c:'ok'});
+  document.getElementById('luchtRows').innerHTML=rows.map(r=>`<div class="check-row"><span class="check-lbl">${r.l}</span><span class="check-val ${r.c}">${r.v}</span></div>`).join('');
+  document.getElementById('notamLinks').innerHTML=[
+    ['DroneGuard (NL)',`https://droneguard.nl`],
+    ['LVNL Luchtruimkaart','https://www.lvnl.nl/dienstverlening/luchtruimgebruikers/luchtruimkaart'],
+    ['NOTAM Search LVNL','https://www.lvnl.nl/notam-search'],
+    ['aviationweather.gov NOTAM','https://www.aviationweather.gov/notam'],
+  ].map(([n,u])=>`<a href="${u}" target="_blank" style="display:block;color:var(--accent);">→ ${n}</a>`).join('');
+  const regelgeving=[
+    ['Max. vlieghoogte','120 m (EASA Open categorie A1/A3)'],
+    ['Registratie','Verplicht via RDW (>250g of met camera)'],
+    ['Zicht op drone','Altijd visueel contact (VLOS) verplicht'],
+    ['Afstand van mensen','Min. 50 m (A3)'],
+    ['Nacht vliegen','Niet toegestaan zonder ontheffing'],
+    ['CTR-zones','Verboden zonder toestemming luchtverkeersleiding'],
+    ['Dji Mini 5 Pro klasse','C1 (249g – geen C0-vrijstelling)'],
+    ['Min. wolkenafstand','30 m (EASA)'],
+  ];
+  document.getElementById('regelRows').innerHTML=regelgeving.map(([l,v])=>`<div class="check-row"><span class="check-lbl">${l}</span><span class="check-val" style="color:var(--cloud);font-size:0.75rem;text-align:right;max-width:55%;">${v}</span></div>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// EXPORT TO XLSX (matching Piloot Logboek format)
+// ═══════════════════════════════════════════════════════════════
+function exportXLSX(){
+  if(!_appData.temp){alert('Geen data om te exporteren. Haal eerst data op.');return;}
+  const d=_appData;
+  const wb=XLSX.utils.book_new();
+  const ws={};
+
+  // Row 1: empty (like template)
+  // Row 2: headers (bold, centered, medium top border) - columns A-J
+  const headers=['Temp (°C)','Zichtbaarheid (km)','Neerslag (%)','Wind (m/s)','Vlagen (m/s)','Richting \n(graden)','Richting\n(tekst)','UV Index','Kp Index','Zichtbare\nsattelieten'];
+  const values=[parseFloat(d.temp),parseFloat(d.vis),parseFloat(d.precip),parseFloat(d.wind),parseFloat(d.gust),parseFloat(d.windDir),d.windDirTxt,parseFloat(d.uv),parseFloat(d.kp),parseInt(d.sat)||0];
+  const colWidths=[13.33,19.5,15.33,13.83,15.16,12.0,14.0,12.5,12.33,13.66];
+
+  const borderMedium={style:'medium',color:{rgb:'000000'}};
+  const borderThin={style:'thin',color:{rgb:'CCCCCC'}};
+
+  headers.forEach((h,ci)=>{
+    const hRef=XLSX.utils.encode_cell({r:1,c:ci});
+    ws[hRef]={v:h,t:'s',s:{
+      font:{bold:true,sz:9,name:'Arial'},
+      alignment:{horizontal:'center',vertical:'center',wrapText:true},
+      border:{top:borderMedium,bottom:borderThin,left:borderThin,right:borderThin}
+    }};
+    const vRef=XLSX.utils.encode_cell({r:2,c:ci});
+    ws[vRef]={v:values[ci],t:ci===6?'s':'n',s:{
+      alignment:{horizontal:'center',vertical:'center'},
+      border:{top:borderThin,bottom:borderMedium,left:borderThin,right:borderThin},
+      font:{sz:9,name:'Arial'}
+    }};
+  });
+
+  // Empty row 1
+  for(let c=0;c<10;c++){
+    const ref=XLSX.utils.encode_cell({r:0,c});
+    ws[ref]={v:'',t:'s'};
+  }
+
+  ws['!ref']='A1:J3';
+  ws['!cols']=colWidths.map(w=>({wch:w}));
+  ws['!rows']=[{hpt:16},{hpt:27},{hpt:16}];
+
+  // Sheet name matches template
+  XLSX.utils.book_append_sheet(wb,ws,'Piloot Logboek');
+
+  const fname=`piloot_logboek_${d.place.replace(/[^a-zA-Z0-9]/g,'_')}_${new Date().toISOString().slice(0,10)}.xlsx`;
+  XLSX.writeFile(wb,fname);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// WIND CALCULATOR
+// ═══════════════════════════════════════════════════════════════
+const BFT=[
+  {n:0,name:'Windstil',icon:'🪨',min:0,max:0.2,minKt:0,maxKt:1},
+  {n:1,name:'Bijna windstil',icon:'🌿',min:0.3,max:1.5,minKt:1,maxKt:3},
+  {n:2,name:'Zwakke wind',icon:'🍃',min:1.6,max:3.3,minKt:4,maxKt:6},
+  {n:3,name:'Matige wind',icon:'🌬️',min:3.4,max:5.4,minKt:7,maxKt:10},
+  {n:4,name:'Matige wind',icon:'🌬️',min:5.5,max:7.9,minKt:11,maxKt:16},
+  {n:5,name:'Frisse bries',icon:'💨',min:8.0,max:10.7,minKt:17,maxKt:21},
+  {n:6,name:'Stevige bries',icon:'💨',min:10.8,max:13.8,minKt:22,maxKt:27},
+  {n:7,name:'Harde wind',icon:'🌀',min:13.9,max:17.1,minKt:28,maxKt:33},
+  {n:8,name:'Stormachtige wind',icon:'🌀',min:17.2,max:20.7,minKt:34,maxKt:40},
+  {n:9,name:'Storm',icon:'⛈️',min:20.8,max:24.4,minKt:41,maxKt:47},
+  {n:10,name:'Zware storm',icon:'⛈️',min:24.5,max:28.4,minKt:48,maxKt:55},
+  {n:11,name:'Zeer zware storm',icon:'🌪️',min:28.5,max:32.6,minKt:56,maxKt:63},
+  {n:12,name:'Orkaan',icon:'🌪️',min:32.7,max:999,minKt:64,maxKt:999},
+];
+const BAR_COL=['#4a9eda','#5ecb8c','#5ecb8c','#a8d872','#f0b429','#f0b429','#f0a020','#e87030','#e85d5d','#c93030','#c93030','#9020c0','#9020c0'];
+function wcMsToBft(ms){for(let i=0;i<BFT.length-1;i++)if(ms<BFT[i+1].min)return i;return 12;}
+let _wc=false;
+function wcUpdate(ms){
+  if(isNaN(ms)||ms<0)return;
+  const b=wcMsToBft(ms),info=BFT[b],kmh=msToKmh(ms),kt=msToKt(ms).toFixed(1);
+  document.getElementById('wcResMs').textContent=ms.toFixed(1);
+  document.getElementById('wcResKmh').textContent=kmh;
+  document.getElementById('wcResKt').textContent=kt;
+  document.getElementById('wcResBft').textContent=b;
+  document.getElementById('wcResBftDesc').textContent=info.name;
+  document.getElementById('wcIcon').textContent=info.icon;
+  document.getElementById('wcNum').textContent='BEAUFORT '+b;
+  document.getElementById('wcName').textContent=info.name;
+  document.getElementById('wcRange').textContent=`${info.min}–${b<12?info.max:'∞'} m/s · ${info.minKt}–${b<12?info.maxKt:'∞'} kt`;
+  document.getElementById('wcBar').style.width=Math.min(100,(b/12)*100)+'%';
+  document.getElementById('wcBar').style.background=BAR_COL[b];
+  document.querySelectorAll('#wcTable tr').forEach((tr,i)=>{tr.className=i===b?'bft-active':'';});
+}
+function fromBft(v){if(_wc)return;_wc=true;const b=parseInt(v),info=BFT[b],ms=b===12?info.min:(info.min+info.max)/2;document.getElementById('bftSliderVal').textContent=b;document.getElementById('wcMs').value=ms.toFixed(1);document.getElementById('wcKmh').value=msToKmh(ms);document.getElementById('wcKt').value=msToKt(ms).toFixed(1);wcUpdate(ms);_wc=false;}
+function fromMs(v){if(_wc)return;_wc=true;const ms=parseFloat(v);if(!isNaN(ms)){document.getElementById('wcKmh').value=msToKmh(ms);document.getElementById('wcKt').value=msToKt(ms).toFixed(1);const b=wcMsToBft(ms);document.getElementById('bftSlider').value=b;document.getElementById('bftSliderVal').textContent=b;}wcUpdate(ms);_wc=false;}
+function fromKmh(v){if(_wc)return;_wc=true;const ms=parseFloat(v)/3.6;if(!isNaN(ms)){document.getElementById('wcMs').value=ms.toFixed(1);document.getElementById('wcKt').value=msToKt(ms).toFixed(1);const b=wcMsToBft(ms);document.getElementById('bftSlider').value=b;document.getElementById('bftSliderVal').textContent=b;}wcUpdate(ms);_wc=false;}
+function fromKt(v){if(_wc)return;_wc=true;const ms=parseFloat(v)/1.94384;if(!isNaN(ms)){document.getElementById('wcMs').value=ms.toFixed(1);document.getElementById('wcKmh').value=msToKmh(ms);const b=wcMsToBft(ms);document.getElementById('bftSlider').value=b;document.getElementById('bftSliderVal').textContent=b;}wcUpdate(ms);_wc=false;}
+
+// ═══════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════
+(function init(){
+  // Build Beaufort table
+  const tbody=document.getElementById('wcTable');
+  BFT.forEach(b=>{
+    const tr=document.createElement('tr');
+    const mx=b.n===12;
+    tr.innerHTML=`<td>${b.n}</td><td>${b.icon} ${b.name}</td><td>${b.min}${mx?'+':'–'+b.max}</td><td>${b.minKt}${mx?'+':'–'+b.maxKt}</td><td>${msToKmh(b.min)}${mx?'+':'–'+msToKmh(b.max)}</td>`;
+    tbody.appendChild(tr);
+  });
+  fromBft(3);
+
+  // Build Specs
+  const specs=[
+    ['Max. wind (praktisch)','10 m/s'],['Max. wind (technisch)','12 m/s'],
+    ['Max. windstoten','12 m/s'],['Bedrijfstemperatuur','-10°C tot 40°C'],
+    ['Waterdichtheid','Geen (geen IP-rating)'],['Max. vlieghoogte NL','120 m AGL'],
+    ['Min. zicht (EASA)','Visueel contact verplicht'],['Min. wolkenafstand','30 m (EASA)'],
+    ['Gewicht','249.9 g (C1-klasse)'],['Max. vluchttijd','~36 min'],
+  ];
+  document.getElementById('specRows').innerHTML=specs.map(([l,v])=>`<div class="spec-row"><span>${l}</span><span class="spec-val">${v}</span></div>`).join('');
+})();
+</script>
+</body>
+</html>
